@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>आवक-जावक नोंदवही | Document Dispatch & File Tracking</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --ink: #16202a;
+      --muted: #5a6877;
+      --primary: #0f4c81;
+      --primary-dark: #093357;
+      --accent: #1b7f5c;
+      --danger: #b42318;
+      --border: #d8e0e8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand h1 { margin: 0; font-size: 1.15rem; }
+    .brand p { margin: 2px 0 0; font-size: 0.82rem; opacity: 0.9; }
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .badge {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    button.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,0.45); }
+    main { max-width: 1200px; margin: 20px auto; padding: 0 16px 40px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .login-box { max-width: 420px; margin: 48px auto; }
+    .login-box h2 { margin-top: 0; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+    .field input, .field select, .field textarea {
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      width: 100%;
+    }
+    .error-msg { color: var(--danger); font-size: 0.86rem; min-height: 20px; margin-bottom: 8px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .stat .num { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+    .stat .lbl { font-size: 0.82rem; color: var(--muted); }
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .year-wrap { display: flex; gap: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: #e6f2ff;
+      color: var(--primary-dark);
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 12px; width: 100%; max-width: 620px;
+      max-height: 90vh; overflow-y: auto; padding: 20px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .timeline-item { border-left: 3px solid var(--primary); padding-left: 12px; margin-bottom: 12px; }
+    .hidden { display: none !important; }
+    @media print {
+      header, .toolbar, .no-print, .modal-backdrop { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>आवक-जावक नोंदवही (Document Dispatch & Tracking)</h1>
+      <p id="printSubHeader">All Years / सर्व वर्षे</p>
+    </div>
+    <div class="header-right">
+      <span id="syncStatus" class="badge">Connecting...</span>
+      <span id="userBadge" class="badge hidden"></span>
+      <button id="logoutBtn" class="ghost hidden" type="button">Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Login View -->
+    <section id="loginView" class="card login-box">
+      <h2>Staff Login / अधिकृत लॉगिन</h2>
+      <p style="color:var(--muted);font-size:0.86rem;">
+        Firebase Authentication (Email/Password) ने तयार केलेला Office ID व Password टाका.
+      </p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginEmail">Email / Staff ID</label>
+          <input id="loginEmail" type="email" required autocomplete="username" placeholder="clerk1@office.local" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" />
+        </div>
+        <div id="loginError" class="error-msg"></div>
+        <button class="primary" type="submit" style="width:100%;">Sign In / लॉगिन करा</button>
+      </form>
+    </section>
+
+    <!-- App View -->
+    <section id="appView" class="hidden">
+      <div class="stats">
+        <div class="stat"><div class="num" id="statTotal">0</div><div class="lbl">Total Records / एकूण नोंदी</div></div>
+        <div class="stat"><div class="num" id="statPending">0</div><div class="lbl">Pending / प्रलंबित</div></div>
+        <div class="stat"><div class="num" id="statDispatched">0</div><div class="lbl">Dispatched / रवाना</div></div>
+        <div class="stat"><div class="num" id="statCompleted">0</div><div class="lbl">Completed / पूर्ण</div></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="field" style="margin:0;">
+            <label for="searchInput">Search / शोधा</label>
+            <input id="searchInput" type="text" placeholder="Dispatch No, Subject, Dept..." />
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="filterType">Type / प्रकार</label>
+            <select id="filterType">
+              <option value="">All</option>
+              <option value="Inward">Inward (आवक)</option>
+              <option value="Outward">Outward (जावक)</option>
+              <option value="NOC">NOC</option>
+              <option value="Medical">Medical</option>
+              <option value="Service File">Service File</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="filterStatus">Status / स्थिती</label>
+            <select id="filterStatus">
+              <option value="">All</option>
+              <option value="Pending">Pending</option>
+              <option value="Dispatched">Dispatched</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="filterYear">Year (1990–2099)</label>
+            <div class="year-wrap">
+              <input id="filterYear" type="number" min="1990" max="2099" placeholder="e.g. 2026" />
+              <button id="clearYearBtn" type="button">सर्व वर्षे</button>
+            </div>
+          </div>
+        </div>
+        <div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+          <button id="openAddBtn" class="primary" type="button">+ New Entry / नवी नोंद</button>
+          <button id="exportCsvBtn" type="button">Export CSV</button>
+          <button id="printBtn" type="button">Print Report</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong id="recordCount">0 records</strong>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dispatch No</th>
+                <th>Type</th>
+                <th>Subject</th>
+                <th>From → To</th>
+                <th>Received</th>
+                <th>Status</th>
+                <th class="no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="documentsTableBody"></tbody>
+          </table>
+        </div>
+        <p id="emptyState" class="hidden" style="text-align:center;color:var(--muted);padding:18px;">
+          कोणतीही नोंद आढळली नाही.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add/Edit Modal -->
+  <div id="entryModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <h3 id="modalTitle" style="margin-top:0;">नवी नोंद / Add Entry</h3>
+      <form id="entryForm">
+        <input type="hidden" id="docId" />
+        <div class="grid-2">
+          <div class="field">
+            <label for="dispatchNo">Dispatch No *</label>
+            <input id="dispatchNo" required placeholder="DISP/2026/101" />
+          </div>
+          <div class="field">
+            <label for="docType">Document Type *</label>
+            <select id="docType" required>
+              <option value="Inward">Inward (आवक)</option>
+              <option value="Outward">Outward (जावक)</option>
+              <option value="NOC">NOC</option>
+              <option value="Medical">Medical</option>
+              <option value="Service File">Service File</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fromDept">From Dept *</label>
+            <input id="fromDept" required />
+          </div>
+          <div class="field">
+            <label for="toDept">To Dept *</label>
+            <input id="toDept" required />
+          </div>
+          <div class="field">
+            <label for="dateReceived">Date Received *</label>
+            <input id="dateReceived" type="date" required />
+          </div>
+          <div class="field">
+            <label for="status">Status *</label>
+            <select id="status" required>
+              <option value="Pending">Pending</option>
+              <option value="Dispatched">Dispatched</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="subject">Subject / विषय *</label>
+          <input id="subject" required />
+        </div>
+        <div class="field">
+          <label for="remarks">Remarks / शेरा</label>
+          <textarea id="remarks" rows="2"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" id="closeModalBtn">Cancel</button>
+          <button type="submit" class="primary">Save / जतन करा</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Timeline Modal -->
+  <div id="timelineModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <h3 style="margin-top:0;">File Movement Timeline</h3>
+      <div id="timelineContent"></div>
+      <div style="text-align:right;margin-top:12px;">
+        <button type="button" id="closeTimelineBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // TODO: Replace with your Firebase Web App config from Project Overview > </>
+    const firebaseConfig = {
+    apiKey: "AIzaSyCxivSSCUhP34iA9JBRj6a-OpEXNtWGSwg",
+    authDomain: "bmc-dispatch-register.firebaseapp.com",
+    projectId: "bmc-dispatch-register",
+    storageBucket: "bmc-dispatch-register.firebasestorage.app",
+    messagingSenderId: "758739866290",
+    appId: "1:758739866290:web:6bdef896b78c230ea5efab"
+  };
+
+    const isConfigValid = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_");
+    let auth = null, db = null, unsubscribe = null;
+    let records = [];
+    let editingDocId = null;
+
+    const $ = (id) => document.getElementById(id);
+    const syncStatus = $("syncStatus");
+    const loginView = $("loginView");
+    const appView = $("appView");
+    const userBadge = $("userBadge");
+    const logoutBtn = $("logoutBtn");
+
+    function setStatus(text) { if (syncStatus) syncStatus.textContent = text; }
+
+    function getFilteredRecords() {
+      const q = ($("searchInput")?.value || "").trim().toLowerCase();
+      const type = $("filterType")?.value || "";
+      const status = $("filterStatus")?.value || "";
+      const yearRaw = ($("filterYear")?.value || "").trim();
+      const yearNum = yearRaw ? Number(yearRaw) : null;
+
+      return records.filter((r) => {
+        const yr = Number((r.dateReceived || "").slice(0, 4));
+        if (yearNum && (yearNum < 1990 || yearNum > 2099 || yr !== yearNum)) return false;
+        if (type && r.docType !== type) return false;
+        if (status && r.status !== status) return false;
+        if (q) {
+          const hay = `${r.dispatchNo} ${r.subject} ${r.fromDept} ${r.toDept} ${r.remarks || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAll() {
+      const filtered = getFilteredRecords();
+      const yearVal = ($("filterYear")?.value || "").trim();
+      $("printSubHeader").textContent = yearVal ? `Year / वर्ष: ${yearVal}` : "All Years / सर्व वर्षे";
+      $("recordCount").textContent = `${filtered.length} records`;
+
+      $("statTotal").textContent = filtered.length;
+      $("statPending").textContent = filtered.filter((r) => r.status === "Pending").length;
+      $("statDispatched").textContent = filtered.filter((r) => r.status === "Dispatched").length;
+      $("statCompleted").textContent = filtered.filter((r) => r.status === "Completed").length;
+
+      const tbody = $("documentsTableBody");
+      tbody.innerHTML = "";
+      $("emptyState").classList.toggle("hidden", filtered.length > 0);
+
+      for (const r of filtered) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(r.dispatchNo)}</strong></td>
+          <td><span class="pill">${escapeHtml(r.docType)}</span></td>
+          <td>${escapeHtml(r.subject)}<br><small style="color:var(--muted)">${escapeHtml(r.remarks || "")}</small></td>
+          <td>${escapeHtml(r.fromDept)} → ${escapeHtml(r.toDept)}</td>
+          <td>${escapeHtml(r.dateReceived || "")}</td>
+          <td>${escapeHtml(r.status)}</td>
+          <td class="no-print" style="white-space:nowrap;">
+            <button type="button" data-action="timeline" data-id="${r.id}">Log</button>
+            <button type="button" data-action="edit" data-id="${r.id}">Edit</button>
+            <button type="button" class="danger" data-action="delete" data-id="${r.id}">Del</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function startFirestoreSync() {
+      if (!db || unsubscribe) return;
+      setStatus("Cloud Synced");
+      unsubscribe = onSnapshot(collection(db, "dispatch_records"), (snap) => {
+        records = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.dateReceived || "").localeCompare(a.dateReceived || ""));
+        renderAll();
+      }, (err) => {
+        console.error(err);
+        setStatus("Permission / Sync Error");
+      });
+    }
+
+    function stopFirestoreSync() {
+      if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+      records = [];
+      renderAll();
+    }
+
+    if (isConfigValid) {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          loginView.classList.add("hidden");
+          appView.classList.remove("hidden");
+          userBadge.textContent = user.email;
+          userBadge.classList.remove("hidden");
+          logoutBtn.classList.remove("hidden");
+          startFirestoreSync();
+        } else {
+          stopFirestoreSync();
+          appView.classList.add("hidden");
+          loginView.classList.remove("hidden");
+          userBadge.classList.add("hidden");
+          logoutBtn.classList.add("hidden");
+          setStatus("Auth Required");
+        }
+      });
+    } else {
+      setStatus("Config Pending");
+      loginView.classList.remove("hidden");
+      $("loginError").textContent = "firebaseConfig मध्ये तुमचे keys टाका (किंवा local preview साठी login सोडा).";
+    }
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("loginError").textContent = "";
+      if (!auth) {
+        $("loginError").textContent = "Firebase config set केलेला नाही.";
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(auth, $("loginEmail").value.trim(), $("loginPassword").value);
+      } catch (err) {
+        $("loginError").textContent = err.message || "Login failed.";
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      if (auth) await signOut(auth);
+    });
+
+    $("openAddBtn").addEventListener("click", () => {
+      editingDocId = null;
+      $("modalTitle").textContent = "नवी नोंद / Add Entry";
+      $("entryForm").reset();
+      $("dateReceived").value = new Date().toISOString().slice(0, 10);
+      $("entryModal").classList.add("open");
+    });
+
+    $("closeModalBtn").addEventListener("click", () => $("entryModal").classList.remove("open"));
+    $("closeTimelineBtn").addEventListener("click", () => $("timelineModal").classList.remove("open"));
+
+    $("entryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!db) return alert("Firebase Firestore connected नाही.");
+      const by = auth?.currentUser?.email || "staff";
+      const payload = {
+        dispatchNo: $("dispatchNo").value.trim(),
+        docType: $("docType").value,
+        fromDept: $("fromDept").value.trim(),
+        toDept: $("toDept").value.trim(),
+        dateReceived: $("dateReceived").value,
+        status: $("status").value,
+        subject: $("subject").value.trim(),
+        remarks: $("remarks").value.trim(),
+        updatedAt: serverTimestamp(),
+        updatedBy: by
+      };
+
+      if (editingDocId) {
+        const existing = records.find((r) => r.id === editingDocId);
+        payload.history = [...(existing?.history || []), {
+          at: new Date().toISOString(), by, note: `Updated (${payload.status})`
+        }];
+        await updateDoc(doc(db, "dispatch_records", editingDocId), payload);
+      } else {
+        payload.createdAt = serverTimestamp();
+        payload.history = [{ at: new Date().toISOString(), by, note: `Created (${payload.status})` }];
+        await addDoc(collection(db, "dispatch_records"), payload);
+      }
+      $("entryModal").classList.remove("open");
+    });
+
+    $("documentsTableBody").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      const item = records.find((r) => r.id === id);
+      if (!item) return;
+
+      if (action === "timeline") {
+        const hist = item.history || [];
+        $("timelineContent").innerHTML = hist.length
+          ? hist.map((h) => `<div class="timeline-item"><strong>${escapeHtml(h.note)}</strong><br><small>${escapeHtml(h.by)} • ${escapeHtml(h.at)}</small></div>`).join("")
+          : "<p>History उपलब्ध नाही.</p>";
+        $("timelineModal").classList.add("open");
+      } else if (action === "edit") {
+        editingDocId = id;
+        $("modalTitle").textContent = "नोंद बदला / Edit Entry";
+        $("dispatchNo").value = item.dispatchNo || "";
+        $("docType").value = item.docType || "Inward";
+        $("fromDept").value = item.fromDept || "";
+        $("toDept").value = item.toDept || "";
+        $("dateReceived").value = item.dateReceived || "";
+        $("status").value = item.status || "Pending";
+        $("subject").value = item.subject || "";
+        $("remarks").value = item.remarks || "";
+        $("entryModal").classList.add("open");
+      } else if (action === "delete") {
+        if (!db) return;
+        if (confirm(`"${item.dispatchNo}" ही नोंद हटवायची का?`)) {
+          await deleteDoc(doc(db, "dispatch_records", id));
+        }
+      }
+    });
+
+    for (const id of ["searchInput", "filterType", "filterStatus", "filterYear"]) {
+      $(id).addEventListener("input", renderAll);
+      $(id).addEventListener("change", renderAll);
+    }
+    $("clearYearBtn").addEventListener("click", () => { $("filterYear").value = ""; renderAll(); });
+    $("printBtn").addEventListener("click", () => window.print());
+
+    $("exportCsvBtn").addEventListener("click", () => {
+      const rows = getFilteredRecords();
+      const headers = ["Dispatch No", "Type", "Subject", "From", "To", "Date Received", "Status", "Remarks"];
+      const csv = [
+        headers.join(","),
+        ...rows.map((r) => [
+          r.dispatchNo, r.docType, r.subject, r.fromDept, r.toDept, r.dateReceived, r.status, r.remarks || ""
+        ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      ].join("\n");
+      const yr = ($("filterYear").value || "").trim() || "all";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `dispatch_register_${yr}.csv`;
+      a.click();
+    });
+  </script>
+</body>
+</html>
